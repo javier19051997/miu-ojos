@@ -27,8 +27,17 @@ jobs:
           fallos=""
           check() {
             nombre="$1"; url="$2"
+            # api.github.com sin auth comparte el rate-limit anonimo de la IP
+            # del runner (403 espurio en javier19051997, run 49593208180):
+            # autenticar solo ese host con el token efimero del propio job.
+            extra=()
+            case "$url" in
+              https://api.github.com/*)
+                extra=(-H "Authorization: Bearer $GH_TOKEN"
+                       -H 'Accept: application/vnd.github+json') ;;
+            esac
             codigo=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 30 \
-              -H 'User-Agent: miu-ojo' "$url" || echo 000)
+              -H 'User-Agent: miu-ojo' "${extra[@]}" "$url" || echo 000)
             echo "$nombre $url -> $codigo"
             if [ "$codigo" != "200" ]; then
               fallos="${fallos}- ${nombre}: ${url} -> HTTP ${codigo}\n"
